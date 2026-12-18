@@ -1,0 +1,37 @@
+appId: io.voiceidea.app
+productName: VoiceIdea
+copyright: Copyright © 2026 VoiceIdea Contributors
+directories:
+  output: release
+  buildResources: build
+asar: true
+npmRebuild: false
+afterPack: ./scripts/after-pack.cjs
+files:
+  - dist/**/*
+  - electron/**/*
+  - build/icon.png
+  - package.json
+mac:
+  category: public.app-category.productivity
+  icon: build/icon.png
+  hardenedRuntime: true
+  gatekeeperAssess: false
+  minimumSystemVersion: '10.15'
+  entitlements: build/entitlements.mac.plist
+  entitlementsInherit: build/entitlements.mac.plist
+  extendInfo:
+    NSMicrophoneUsageDescription: "VoiceIdea 需要使用麦克风进行语音灵感录音与转写。"
+    NSHighResolutionCapable: true
+  target:
+    - target: dmg
+      arch:
+        - arm64
+        - x64
+    - target: zip
+      arch:
+        - arm64
+        - x64
+  artifactName: VoiceIdea-${version}-mac-${arch}.${ext}
+dmg:
+  title: VoiceIdea ${version}

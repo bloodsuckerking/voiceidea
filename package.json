@@ -23,7 +23,8 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "desktop:dev": "node scripts/start-desktop.mjs",
-    "desktop:start": "pnpm build && electron .",
+    "desktop:start": "pnpm build && node scripts/start-electron.mjs",
+    "electron:build:mac": "pnpm build && electron-builder --mac --publish never",
     "cap:sync": "pnpm build && cap sync",
     "cap:open:android": "cap open android",
     "android:build": "node scripts/build-android.mjs"
@@ -42,6 +43,7 @@
     "@types/react-dom": "^18.3.1",
     "@vitejs/plugin-react": "^4.3.4",
     "electron": "^33.2.1",
+    "electron-builder": "25.1.8",
     "typescript": "^5.7.2",
     "vite": "^6.0.3",
     "vitest": "^2.1.8"

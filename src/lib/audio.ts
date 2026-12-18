@@ -252,7 +252,7 @@ export async function startAudioRecording(
 ): Promise<ActiveRecording> {
   if (typeof navigator === 'undefined' || !navigator.mediaDevices?.getUserMedia) {
     throw new Error(
-      '当前环境不支持麦克风录音。请使用 localhost、HTTPS，或通过 Windows 桌面端 / 安卓 App 打开。',
+      '当前环境不支持麦克风录音。请使用 localhost、HTTPS，或通过 Windows / macOS 桌面端、安卓 App 打开。',
     );
   }
 

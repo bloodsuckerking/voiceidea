@@ -641,7 +641,15 @@ export const App: React.FC = () => {
         handleCancelRecord();
         return;
       }
-      if (e.code === 'Space' && !isTyping && target?.tagName !== 'BUTTON' && target?.tagName !== 'A') {
+      if (
+        e.code === 'Space' &&
+        !e.metaKey &&
+        !e.ctrlKey &&
+        !e.altKey &&
+        !isTyping &&
+        target?.tagName !== 'BUTTON' &&
+        target?.tagName !== 'A'
+      ) {
         e.preventDefault();
         handleToggleRecord();
       }

@@ -2,10 +2,11 @@
 
 > 说一句灵感 → Whisper 转文字 → DeepSeek 整理成结构化笔记 → 自动在飞书云盘私有文件夹新建文档。
 
-一个开源、隐私优先、可自备 API Key（BYOK）的跨平台应用，支持 **Windows 桌面端 / Web PWA / Android（Capacitor）**，同一套代码未来可扩展到 **macOS**。
+一个开源、隐私优先、可自备 API Key（BYOK）的跨平台应用，支持 **Windows / macOS 桌面端（Electron）、Web PWA、Android（Capacitor）**。
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](./LICENSE)
 [![CI](https://github.com/bloodsuckerking/voiceidea/actions/workflows/ci.yml/badge.svg)](https://github.com/bloodsuckerking/voiceidea/actions/workflows/ci.yml)
+[![macOS Build](https://github.com/bloodsuckerking/voiceidea/actions/workflows/macos.yml/badge.svg)](https://github.com/bloodsuckerking/voiceidea/actions/workflows/macos.yml)
 [![React](https://img.shields.io/badge/React-18-61dafb.svg)](https://react.dev/)
 [![TypeScript](https://img.shields.io/badge/TypeScript-5-3178c6.svg)](https://www.typescriptlang.org/)
 [![Vite](https://img.shields.io/badge/Vite-6-646cff.svg)](https://vite.dev/)
@@ -35,11 +36,11 @@ flowchart LR
 - **飞书文档自动归档**：解析云盘文件夹链接，调用飞书开放平台接口每次在该文件夹下**新建一篇独立文档**，并将结构化 Markdown 转为原生飞书文档 Block（标题、正文、加粗/代码、列表、引用块、勾选框、分割线）。
 - **本地历史与容错**：所有灵感先保存在本机，支持搜索、导出 JSON 备份、同步失败重试，即使断网或 API 失败也不会丢失灵感。
 - **演示模式（Mock）**：未配置任何 API Key 时也能一键体验完整交互流程。
-- **跨平台**：同一份前端代码支持浏览器 / PWA、Electron Windows 桌面端、Capacitor Android，以及未来的 macOS。
+- **跨平台**：同一份前端代码支持浏览器 / PWA、Electron Windows & macOS 桌面端、Capacitor Android。
 
 ---
 
-## 快速开始（Windows / Web）
+## 快速开始（Windows / macOS / Web）
 
 ### 1. 环境要求
 
@@ -183,11 +184,10 @@ pnpm desktop:dev
 > node node_modules/electron/install.js
 > ```
 
-如需打包成 Windows `.exe` 安装包，可引入 `electron-builder`（本仓库已包含 `electron/main.cjs` 入口）：
+如需打包成 Windows `.exe` 安装包，仓库已内置 `electron-builder`，可运行：
 
 ```bash
-pnpm add -D electron-builder
-pnpm exec electron-builder --win
+pnpm exec electron-builder --win --publish never
 ```
 
 ### 安装为 PWA（Windows / macOS）
@@ -215,15 +215,56 @@ pnpm cap:open:android
 > **Android 适配说明**：
 > - **飞书鉴权**：安卓端请使用「自建应用（App ID / App Secret）」模式（本机 `lark-cli` 仅支持 Windows/macOS 桌面端）；飞书 OpenAPI 请求会自动通过 Capacitor 原生 `CapacitorHttp` 发送，绕过 WebView CORS 限制。
 > - **语音录音**：首次点击录音按钮时，Capacitor 会自动向 Android 申请 `RECORD_AUDIO` 麦克风权限；前端使用 Web Audio PCM 采集（每 90 秒自动分段 WAV 转写，长录音不丢内容），无需额外插件。
-> - **长录音注意**：安卓端长时间录音请保持 App 在前台且屏幕常亮（系统锁屏或切后台可能暂停 WebView 音频采集）；Windows 桌面端录音期间已自动禁止系统息屏。
+> - **长录音注意**：安卓端长时间录音请保持 App 在前台且屏幕常亮（系统锁屏或切后台可能暂停 WebView 音频采集）；Windows / macOS 桌面端录音期间已自动禁止系统息屏。
 > - **密钥提示**：若构建时存在 `.env.local`，其中的 API Key 会被打包进 APK（仅适合个人自用，切勿分发）；若需公开发布开源 APK，请在无 `.env.local` 的环境构建，让用户在 App 设置中自行填入。
 > - 发布正式包需自行生成 keystore 并执行 `gradlew assembleRelease`。
 > - 国内网络若 `gradlew` 首次下载 Gradle 较慢，可将 `android/gradle/wrapper/gradle-wrapper.properties` 中的 `distributionUrl` 临时改为 `https://mirrors.cloud.tencent.com/gradle/gradle-8.2.1-all.zip`。
 
-### macOS（未来支持）
+### macOS 桌面端（Electron）
 
-- 现有 Electron 桌面壳 `electron/main.cjs` 已兼容 macOS，可在 Mac 上运行 `pnpm desktop:start` 或使用 `electron-builder --mac` 打包。
-- 也可以直接作为 PWA 安装到 macOS 桌面，或通过 Capacitor 添加 macOS 平台。
+支持 **Apple Silicon（arm64）** 与 **Intel（x64）**，最低 macOS 10.15。
+
+#### 方式一：源码运行（推荐开发调试）
+
+```bash
+git clone https://github.com/bloodsuckerking/voiceidea.git
+cd voiceidea
+pnpm install
+pnpm desktop:start   # 构建前端并打开 VoiceIdea 桌面窗口
+# 或开发模式（Vite 热更新 + Electron）：
+pnpm desktop:dev
+```
+
+> **pnpm 10 提示**：若 `pnpm install` 后提示 `electron` / `esbuild` 的构建脚本被忽略，请执行 `pnpm approve-builds` 并勾选 `electron` 和 `esbuild`；如 Electron 下载缓慢，可执行 `ELECTRON_MIRROR=https://npmmirror.com/mirrors/electron/ node node_modules/electron/install.js`。
+
+- **麦克风权限**：源码运行首次录音时，macOS 会弹出麦克风授权请求。启动脚本会自动为开发版 `Electron.app` 写入 `NSMicrophoneUsageDescription` 并重新做 ad-hoc 签名；若误点拒绝，请到「系统设置 → 隐私与安全性 → 麦克风」重新允许 Electron / VoiceIdea。
+- **快捷键与菜单**：macOS 下已配置标准应用菜单（Cmd+C / Cmd+V / Cmd+X / Cmd+A / Cmd+Z / Cmd+Q 等），空格键快捷开始/停止录音（组合键不会误触发）。
+- **lark-cli 模式**：macOS 下会自动查找 `/opt/homebrew`、`/usr/local`、npm 全局目录及 PATH 中的 `@larksuite/cli`，无需额外配置路径。
+- **窗口与长录音**：录音期间通过 `powerSaveBlocker` 防止息屏；关闭窗口后应用仍驻留 Dock，点击 Dock 图标可重新打开窗口，`Cmd+Q` 退出应用。
+
+#### 方式二：打包 DMG / ZIP（需在 macOS 上执行）
+
+```bash
+pnpm install
+pnpm electron:build:mac
+# 产物输出到 release/：
+# VoiceIdea-<version>-mac-arm64.dmg / VoiceIdea-<version>-mac-arm64.zip
+# VoiceIdea-<version>-mac-x64.dmg   / VoiceIdea-<version>-mac-x64.zip
+```
+
+也可以使用 GitHub Actions 的 **macOS Build** 工作流（[`.github/workflows/macos.yml`](./.github/workflows/macos.yml)）在 Apple 官方构建机上自动打包：
+
+- 打开仓库 **Actions → macOS Build → Run workflow**；
+- 或推送 `v*` 标签自动触发；
+- 构建完成后在运行详情页下载 `VoiceIdea-macOS-*` Artifact（包含全部 `.dmg` 与 `.zip`）。
+
+> ⚠️ **未签名 / 未公证说明**：公开构建未配置 Apple Developer ID 证书时，[`scripts/after-pack.cjs`](./scripts/after-pack.cjs) 会自动对 `.app` 做 **ad-hoc 签名**（保证 Apple Silicon 可启动），但首次打开仍会被 Gatekeeper 拦截并提示「无法验证开发者」。解决方法：
+> - 右键点击 `VoiceIdea.app` → **打开** → 在弹窗中再次点击 **打开**；或执行：
+>   ```bash
+>   xattr -dr com.apple.quarantine /Applications/VoiceIdea.app
+>   ```
+>
+> 如需正式签名与公证，可在 GitHub 仓库 Secrets 中配置 `CSC_LINK`、`CSC_KEY_PASSWORD`、`APPLE_ID`、`APPLE_APP_SPECIFIC_PASSWORD`、`APPLE_TEAM_ID`（本地构建时导出同名环境变量即可），electron-builder 会自动使用 Developer ID 签名并提交 Apple 公证。
 
 ---
 
@@ -232,12 +273,16 @@ pnpm cap:open:android
 ```text
 voiceidea/
 ├── android/                  # Capacitor Android 原生工程（含麦克风权限与自定义图标）
+├── build/                    # 桌面端打包资源（macOS 图标 icon.png、entitlements.mac.plist）
 ├── electron/                 # Electron 桌面端入口、预加载与本机 lark-cli 桥接
 │   ├── main.cjs
 │   ├── preload.cjs
 │   └── larkCli.cjs
 ├── scripts/
-│   ├── start-desktop.mjs     # 一键启动 Vite + Electron 桌面端
+│   ├── start-desktop.mjs     # 一键启动 Vite + Electron 桌面端（开发模式）
+│   ├── start-electron.mjs    # 启动已构建 dist/ 的 Electron 桌面端
+│   ├── ensure-mac-dev-mic.mjs # macOS 源码运行时自动写入麦克风权限说明并重签名
+│   ├── after-pack.cjs        # electron-builder 打包后自动 ad-hoc 签名
 │   └── build-android.mjs     # 一键构建 Android Debug APK
 ├── docs/screenshot.png       # README 界面截图
 ├── public/                   # PWA manifest 与图标
@@ -257,7 +302,10 @@ voiceidea/
 │   ├── types/index.ts        # 类型定义与预设模板
 │   ├── App.tsx
 │   └── main.tsx
-├── .github/workflows/ci.yml  # GitHub Actions 自动测试与构建
+├── .github/workflows/
+│   ├── ci.yml                # GitHub Actions 自动测试与构建
+│   └── macos.yml             # GitHub Actions macOS 打包（dmg + zip，arm64/x64）
+├── electron-builder.yml      # Electron Builder 配置（macOS 签名、权限说明与产物命名）
 ├── start-windows.bat         # Windows 一键启动桌面端脚本
 ├── capacitor.config.ts       # Capacitor Android 配置
 ├── .env.example              # 环境变量示例

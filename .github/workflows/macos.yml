@@ -1,0 +1,95 @@
+name: macOS Build
+
+on:
+  workflow_dispatch:
+  push:
+    tags:
+      - 'v*'
+
+permissions:
+  contents: read
+
+jobs:
+  build-macos:
+    runs-on: macos-latest
+    env:
+      # 可选：在仓库 Secrets 中配置 Apple Developer ID 证书与公证信息即可启用正式签名与公证
+      CSC_LINK: ${{ secrets.CSC_LINK }}
+      CSC_KEY_PASSWORD: ${{ secrets.CSC_KEY_PASSWORD }}
+      APPLE_ID: ${{ secrets.APPLE_ID }}
+      APPLE_APP_SPECIFIC_PASSWORD: ${{ secrets.APPLE_APP_SPECIFIC_PASSWORD }}
+      APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+      # 未配置证书时跳过自动查找，由 scripts/after-pack.cjs 执行 ad-hoc 签名
+      CSC_IDENTITY_AUTO_DISCOVERY: ${{ secrets.CSC_LINK != '' && 'true' || 'false' }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+        env:
+          ELECTRON_SKIP_BINARY_DOWNLOAD: '1'
+
+      - name: Typecheck & unit tests
+        run: |
+          pnpm typecheck
+          pnpm test
+
+      - name: Build production bundle
+        run: pnpm build
+
+      - name: Package macOS apps (dmg + zip, arm64 + x64)
+        run: pnpm exec electron-builder --mac --publish never
+
+      - name: List artifacts
+        run: ls -lh release
+
+      - name: Verify app bundles (signature, architecture & microphone usage description)
+        run: |
+          set -e
+          for APP in release/mac/VoiceIdea.app release/mac-arm64/VoiceIdea.app; do
+            echo "== $APP =="
+            test -d "$APP"
+            codesign --verify --deep --strict --verbose=2 "$APP"
+            file "$APP/Contents/MacOS/VoiceIdea"
+            /usr/libexec/PlistBuddy -c "Print :NSMicrophoneUsageDescription" "$APP/Contents/Info.plist"
+            /usr/libexec/PlistBuddy -c "Print :CFBundleIdentifier" "$APP/Contents/Info.plist"
+          done
+
+      - name: Smoke test macOS app launch
+        run: |
+          if [ "$(uname -m)" = "arm64" ]; then
+            APP="release/mac-arm64/VoiceIdea.app"
+          else
+            APP="release/mac/VoiceIdea.app"
+          fi
+          echo "Testing $APP on $(uname -m)"
+          "$APP/Contents/MacOS/VoiceIdea" > /tmp/voiceidea-mac.log 2>&1 &
+          APP_PID=$!
+          sleep 6
+          if kill -0 "$APP_PID" 2>/dev/null; then
+            echo "VoiceIdea launched successfully on macOS (pid $APP_PID)"
+            kill "$APP_PID" 2>/dev/null || true
+            wait "$APP_PID" 2>/dev/null || true
+          else
+            echo "VoiceIdea exited early; log:"
+            cat /tmp/voiceidea-mac.log
+            exit 1
+          fi
+
+      - name: Upload macOS artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: VoiceIdea-macOS-${{ github.ref_name }}
+          path: |
+            release/*.dmg
+            release/*.zip
+          if-no-files-found: error

@@ -1,9 +1,88 @@
-const { app, BrowserWindow, Menu, ipcMain, powerSaveBlocker, session, shell } = require('electron');
+const {
+  app,
+  BrowserWindow,
+  Menu,
+  ipcMain,
+  powerSaveBlocker,
+  session,
+  shell,
+  systemPreferences,
+} = require('electron');
+const fs = require('node:fs');
 const path = require('node:path');
 const { createDocViaLarkCli, inspectFolderViaLarkCli } = require('./larkCli.cjs');
 
+const isMac = process.platform === 'darwin';
+
 let mainWindow = null;
 let powerBlockerId = null;
+
+function isMicrophonePermission(permission) {
+  return permission === 'media' || permission === 'audioCapture' || permission === 'microphone';
+}
+
+function configureApplicationMenu() {
+  if (!isMac) {
+    // Windows / Linux 使用应用内自定义界面，不显示原生菜单栏
+    Menu.setApplicationMenu(null);
+    return;
+  }
+
+  // macOS 必须保留「编辑」菜单，否则 Cmd+C / Cmd+V / Cmd+X / Cmd+A / Cmd+Z 等快捷键不可用
+  const template = [
+    {
+      label: app.name,
+      submenu: [
+        { role: 'about', label: `关于 ${app.name}` },
+        { type: 'separator' },
+        { role: 'services', label: '服务' },
+        { type: 'separator' },
+        { role: 'hide', label: `隐藏 ${app.name}` },
+        { role: 'hideOthers', label: '隐藏其他' },
+        { role: 'unhide', label: '全部显示' },
+        { type: 'separator' },
+        { role: 'quit', label: `退出 ${app.name}` },
+      ],
+    },
+    {
+      label: '编辑',
+      submenu: [
+        { role: 'undo', label: '撤销' },
+        { role: 'redo', label: '重做' },
+        { type: 'separator' },
+        { role: 'cut', label: '剪切' },
+        { role: 'copy', label: '复制' },
+        { role: 'paste', label: '粘贴' },
+        { role: 'selectAll', label: '全选' },
+      ],
+    },
+    {
+      label: '窗口',
+      submenu: [
+        { role: 'minimize', label: '最小化' },
+        { role: 'zoom', label: '缩放' },
+        { type: 'separator' },
+        { role: 'front', label: '前置全部窗口' },
+        { role: 'close', label: '关闭窗口' },
+      ],
+    },
+  ];
+
+  Menu.setApplicationMenu(Menu.buildFromTemplate(template));
+}
+
+// 仅在 macOS 上统一应用名（开发模式下也显示为 VoiceIdea）；不修改 Windows 已有本地数据目录
+if (isMac) {
+  app.setName('VoiceIdea');
+}
+
+if (isMac) {
+  app.setAboutPanelOptions({
+    applicationName: 'VoiceIdea',
+    applicationVersion: app.getVersion(),
+    copyright: 'MIT License · VoiceIdea Contributors',
+  });
+}
 
 function createWindow() {
   mainWindow = new BrowserWindow({
@@ -13,7 +92,7 @@ function createWindow() {
     minHeight: 620,
     title: 'VoiceIdea · 语音灵感记录',
     backgroundColor: '#090f1d',
-    autoHideMenuBar: true,
+    autoHideMenuBar: !isMac,
     webPreferences: {
       preload: path.join(__dirname, 'preload.cjs'),
       contextIsolation: true,
@@ -43,20 +122,47 @@ function createWindow() {
   });
 }
 
-Menu.setApplicationMenu(null);
-
 app.whenReady().then(() => {
+  configureApplicationMenu();
+
+  if (isMac && app.dock) {
+    // 开发模式下替换 Dock 栏默认的 Electron 图标；打包后使用应用包内置 icns 图标
+    if (!app.isPackaged) {
+      const iconPath = path.join(__dirname, '..', 'build', 'icon.png');
+      if (fs.existsSync(iconPath)) {
+        app.dock.setIcon(iconPath);
+      }
+    }
+  }
+
   // Allow microphone access for voice recording in the desktop app
-  session.defaultSession.setPermissionRequestHandler((_webContents, permission, callback) => {
-    if (permission === 'media' || permission === 'audioCapture' || permission === 'microphone') {
-      callback(true);
+  session.defaultSession.setPermissionRequestHandler((_webContents, permission, callback, details) => {
+    if (!isMicrophonePermission(permission)) {
+      callback(false);
       return;
     }
-    callback(false);
+
+    // 仅允许音频采集，拒绝纯摄像头请求
+    const mediaTypes = details && Array.isArray(details.mediaTypes) ? details.mediaTypes : [];
+    if (mediaTypes.includes('video') && !mediaTypes.includes('audio')) {
+      callback(false);
+      return;
+    }
+
+    // macOS 需要触发系统麦克风授权弹窗（依赖 Info.plist 中的 NSMicrophoneUsageDescription）
+    if (isMac && typeof systemPreferences.askForMediaAccess === 'function') {
+      systemPreferences
+        .askForMediaAccess('microphone')
+        .then((granted) => callback(Boolean(granted)))
+        .catch(() => callback(false));
+      return;
+    }
+
+    callback(true);
   });
 
   session.defaultSession.setPermissionCheckHandler((_webContents, permission) => {
-    return permission === 'media' || permission === 'audioCapture' || permission === 'microphone';
+    return isMicrophonePermission(permission);
   });
 
   ipcMain.handle('app:set-recording-active', async (_event, active) => {
