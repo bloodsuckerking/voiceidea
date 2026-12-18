@@ -34,4 +34,5 @@ mac:
         - x64
   artifactName: VoiceIdea-${version}-mac-${arch}.${ext}
 dmg:
-  title: VoiceIdea ${version}
+  # 挂载卷名必须包含架构后缀，避免 arm64 / x64 并行打包时共用同一 /Volumes 卷导致 hdiutil detach 失败
+  title: "VoiceIdea ${version}${arch}"
