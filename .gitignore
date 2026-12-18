@@ -1,0 +1,34 @@
+# dependencies
+node_modules/
+.pnp
+.pnp.js
+
+# build output
+dist/
+dist-electron/
+release/
+out/
+
+# environment & secrets (NEVER commit API keys or Feishu credentials)
+.env
+.env.local
+.env.*.local
+
+# android / ios generated native projects (android/ is tracked; generated web assets & build outputs are ignored in android/.gitignore)
+ios/
+
+# logs & editor
+*.log
+npm-debug.log*
+pnpm-debug.log*
+.vscode/*
+!.vscode/extensions.json
+.idea/
+.DS_Store
+Thumbs.db
+
+# test coverage
+coverage/
+
+# Windows shortcuts
+*.lnk

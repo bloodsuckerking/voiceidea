@@ -1,0 +1,18 @@
+{
+  "name": "VoiceIdea · 语音灵感记录",
+  "short_name": "VoiceIdea",
+  "description": "语音记录灵感，Whisper 转文字，DeepSeek 整理，自动写入飞书文档",
+  "start_url": "./",
+  "display": "standalone",
+  "background_color": "#0b1220",
+  "theme_color": "#0f172a",
+  "orientation": "portrait-primary",
+  "icons": [
+    {
+      "src": "./icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

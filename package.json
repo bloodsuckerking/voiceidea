@@ -1,0 +1,55 @@
+{
+  "name": "voiceidea",
+  "version": "0.1.0",
+  "private": false,
+  "description": "VoiceIdea - 开源跨平台语音灵感记录器：Whisper 语音转文字 + DeepSeek AI 整理 + 自动写入飞书文档",
+  "license": "MIT",
+  "author": "VoiceIdea Contributors",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/bloodsuckerking/voiceidea.git"
+  },
+  "homepage": "https://github.com/bloodsuckerking/voiceidea#readme",
+  "bugs": {
+    "url": "https://github.com/bloodsuckerking/voiceidea/issues"
+  },
+  "type": "module",
+  "main": "electron/main.cjs",
+  "scripts": {
+    "dev": "vite --host 0.0.0.0",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview --host 0.0.0.0",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "desktop:dev": "node scripts/start-desktop.mjs",
+    "desktop:start": "pnpm build && electron .",
+    "cap:sync": "pnpm build && cap sync",
+    "cap:open:android": "cap open android",
+    "android:build": "node scripts/build-android.mjs"
+  },
+  "dependencies": {
+    "@capacitor/android": "^6.1.2",
+    "@capacitor/core": "^6.1.2",
+    "lucide-react": "^0.468.0",
+    "react": "^18.3.1",
+    "react-dom": "^18.3.1"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "^6.1.2",
+    "@types/node": "^22.10.2",
+    "@types/react": "^18.3.12",
+    "@types/react-dom": "^18.3.1",
+    "@vitejs/plugin-react": "^4.3.4",
+    "electron": "^33.2.1",
+    "typescript": "^5.7.2",
+    "vite": "^6.0.3",
+    "vitest": "^2.1.8"
+  },
+  "pnpm": {
+    "onlyBuiltDependencies": [
+      "electron",
+      "esbuild"
+    ]
+  }
+}
