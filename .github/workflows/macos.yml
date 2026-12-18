@@ -13,14 +13,8 @@ jobs:
   build-macos:
     runs-on: macos-latest
     env:
-      # 可选：在仓库 Secrets 中配置 Apple Developer ID 证书与公证信息即可启用正式签名与公证
-      CSC_LINK: ${{ secrets.CSC_LINK }}
-      CSC_KEY_PASSWORD: ${{ secrets.CSC_KEY_PASSWORD }}
-      APPLE_ID: ${{ secrets.APPLE_ID }}
-      APPLE_APP_SPECIFIC_PASSWORD: ${{ secrets.APPLE_APP_SPECIFIC_PASSWORD }}
-      APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
-      # 未配置证书时跳过自动查找，由 scripts/after-pack.cjs 执行 ad-hoc 签名
-      CSC_IDENTITY_AUTO_DISCOVERY: ${{ secrets.CSC_LINK != '' && 'true' || 'false' }}
+      # 仅作为布尔标记：不能在未配置证书时把空的 CSC_LINK 传给 electron-builder（会被当作空路径证书而报错）
+      HAS_MAC_CERT: ${{ secrets.CSC_LINK != '' && 'true' || 'false' }}
     steps:
       - uses: actions/checkout@v4
 
@@ -46,8 +40,22 @@ jobs:
       - name: Build production bundle
         run: pnpm build
 
-      - name: Package macOS apps (dmg + zip, arm64 + x64)
+      - name: Package macOS apps (ad-hoc signed)
+        if: env.HAS_MAC_CERT != 'true'
         run: pnpm exec electron-builder --mac --publish never
+        env:
+          CSC_IDENTITY_AUTO_DISCOVERY: 'false'
+
+      - name: Package macOS apps (Developer ID signed + notarized)
+        if: env.HAS_MAC_CERT == 'true'
+        run: pnpm exec electron-builder --mac --publish never
+        env:
+          CSC_LINK: ${{ secrets.CSC_LINK }}
+          CSC_KEY_PASSWORD: ${{ secrets.CSC_KEY_PASSWORD }}
+          APPLE_ID: ${{ secrets.APPLE_ID }}
+          APPLE_APP_SPECIFIC_PASSWORD: ${{ secrets.APPLE_APP_SPECIFIC_PASSWORD }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+          CSC_IDENTITY_AUTO_DISCOVERY: 'true'
 
       - name: List artifacts
         run: ls -lh release
@@ -72,7 +80,7 @@ jobs:
             APP="release/mac/VoiceIdea.app"
           fi
           echo "Testing $APP on $(uname -m)"
-          "$APP/Contents/MacOS/VoiceIdea" > /tmp/voiceidea-mac.log 2>&1 &
+          "${APP}/Contents/MacOS/VoiceIdea" > /tmp/voiceidea-mac.log 2>&1 &
           APP_PID=$!
           sleep 6
           if kill -0 "$APP_PID" 2>/dev/null; then
