@@ -87,25 +87,26 @@ pnpm preview     # 本地预览生产构建
 
 ### 1) 语音转文字（Whisper）
 
-在「设置 → 语音转文字 (Whisper)」中选择预设或手动填写：
+在「设置 → 语音转文字 (Whisper)」中选择服务商后，**模型名称会变为该服务商的官方模型下拉列表**，同时也支持选择「自定义模型（手动输入）」：
 
-| 服务商 | Base URL | 模型示例 | 说明 |
+| 服务商 | Base URL | 可选模型示例 | 说明 |
 |---|---|---|---|
-| OpenRouter | `https://openrouter.ai/api/v1` | `openai/whisper-large-v3` | OpenRouter 聚合接口，支持 Whisper |
-| OpenAI | `https://api.openai.com/v1` | `whisper-1` | 官方 Whisper |
-| Groq（推荐性价比） | `https://api.groq.com/openai/v1` | `whisper-large-v3-turbo` | 极快且便宜 |
-| 硅基流动 | `https://api.siliconflow.cn/v1` | `FunAudioLLM/SenseVoiceSmall` | 国内直连，中文极速 |
-| 本地 faster-whisper | `http://127.0.0.1:8000/v1` | `whisper-1` | 本地服务免 API Key |
+| OpenRouter | `https://openrouter.ai/api/v1` | `openai/whisper-large-v3`、`openai/whisper-large-v3-turbo`、`openai/gpt-transcribe`、`openai/gpt-4o-transcribe`、`qwen/qwen-audio-3.1-asr-flash` 等 37 个官方转写模型 | OpenRouter 聚合接口（Whisper / GPT Transcribe / Qwen / Deepgram / ElevenLabs 等） |
+| OpenAI | `https://api.openai.com/v1` | `whisper-1`、`gpt-4o-transcribe`、`gpt-4o-mini-transcribe`、`gpt-transcribe` | 官方语音转写模型 |
+| Groq（推荐性价比） | `https://api.groq.com/openai/v1` | `whisper-large-v3-turbo`、`whisper-large-v3`、`distil-whisper-large-v3-en` | 极快且便宜 |
+| 硅基流动 | `https://api.siliconflow.cn/v1` | `FunAudioLLM/SenseVoiceSmall`、`TeleAI/TeleASR-V3.2-Ultra`、`TeleAI/TeleASR-Diarize-V3.0`、`Qwen/Qwen3-ASR-1.7B` | 国内直连，中文极速 |
+| 自定义 / 本地 Whisper | `http://127.0.0.1:8000/v1` | `whisper-1`、`whisper-large-v3`、`Systran/faster-whisper-large-v3`、`large-v3` 等 | 本地服务免 API Key，也支持手动输入任意模型 ID |
 
 - 识别语言默认填 `zh`（中文）；若需要中英混合自动检测，可留空。
 - 填完后点击 **「测试连接」** 验证。
 
 ### 2) AI 整理（DeepSeek）
 
-在「设置 → AI 整理 (DeepSeek)」中填写：
+在「设置 → AI 整理 (DeepSeek)」中填写，模型同样支持官方下拉选择与自定义输入：
 
 - **Base URL**：`https://api.deepseek.com`
-- **模型**：`deepseek-flash`（或视账户可用模型如 `deepseek-v4-pro` / `deepseek-chat`）
+- **DeepSeek 模型**：`deepseek-flash`（DeepSeek-V4.1-Flash，默认）或 `deepseek-v4-pro`（DeepSeek-V4-Pro）
+- **其他服务商模型**：OpenAI（`gpt-6.3-astra`、`gpt-5.4-mini`、`gpt-4o-mini` 等）、硅基流动（`deepseek-ai/DeepSeek-V4.1-Flash`、`zai-org/GLM-5.3`、`moonshotai/Kimi-K2.6`、`Qwen/Qwen3.6-35B-A3B` 等）、Ollama 本地模型（`qwen2.5:7b`、`qwen3:8b`、`deepseek-r1:8b` 等）
 - **深度思考**：默认开启 `reasoning_effort: high` 与 `thinking: { type: "enabled" }`（若接口不支持会自动降级重试）
 - **API Key**：前往 [DeepSeek 开放平台](https://platform.deepseek.com/api_keys) 申请后填入
 

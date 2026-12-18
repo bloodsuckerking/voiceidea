@@ -17,7 +17,7 @@ import type {
   LlmProviderId,
   SttProviderId,
 } from '../types';
-import { LLM_PRESETS, STT_PRESETS } from '../types';
+import { LLM_PRESETS, LLM_PROVIDER_MODELS, STT_PRESETS, STT_PROVIDER_MODELS } from '../types';
 import { createDefaultSettings } from '../lib/storage';
 import {
   extractFeishuFolderToken,
@@ -56,6 +56,8 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
   const [sttTest, setSttTest] = useState<TestState>({ testing: false });
   const [llmTest, setLlmTest] = useState<TestState>({ testing: false });
   const [feishuTest, setFeishuTest] = useState<TestState>({ testing: false });
+  const [customSttModel, setCustomSttModel] = useState(false);
+  const [customLlmModel, setCustomLlmModel] = useState(false);
 
   useEffect(() => {
     if (open) {
@@ -63,6 +65,8 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
       setSttTest({ testing: false });
       setLlmTest({ testing: false });
       setFeishuTest({ testing: false });
+      setCustomSttModel(false);
+      setCustomLlmModel(false);
     }
   }, [open, settings]);
 
@@ -94,6 +98,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
         model: preset.model,
       },
     }));
+    setCustomSttModel(false);
     setSttTest({ testing: false });
   };
 
@@ -115,6 +120,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
               : false,
       },
     }));
+    setCustomLlmModel(false);
     setLlmTest({ testing: false });
   };
 
@@ -146,6 +152,14 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
 
   const sttPresetMeta = STT_PRESETS.find((p) => p.id === draft.stt.provider);
   const llmPresetMeta = LLM_PRESETS.find((p) => p.id === draft.llm.provider);
+  const sttModelOptions = STT_PROVIDER_MODELS[draft.stt.provider] ?? [];
+  const llmModelOptions = LLM_PROVIDER_MODELS[draft.llm.provider] ?? [];
+  const sttModelKnown = sttModelOptions.some((item) => item.id === draft.stt.model);
+  const llmModelKnown = llmModelOptions.some((item) => item.id === draft.llm.model);
+  const showCustomSttInput = sttModelOptions.length === 0 || customSttModel || !sttModelKnown;
+  const showCustomLlmInput = llmModelOptions.length === 0 || customLlmModel || !llmModelKnown;
+  const selectedSttModelMeta = sttModelOptions.find((item) => item.id === draft.stt.model);
+  const selectedLlmModelMeta = llmModelOptions.find((item) => item.id === draft.llm.model);
 
   return (
     <div className="modal-backdrop" role="dialog" aria-modal="true" aria-label="应用设置">
@@ -203,7 +217,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                 >
                   {STT_PRESETS.map((preset) => (
                     <option key={preset.id} value={preset.id}>
-                      {preset.label} — {preset.description}
+                      {preset.label}
                     </option>
                   ))}
                 </select>
@@ -237,18 +251,52 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                 </div>
                 <div className="field-group">
                   <label className="field-label">模型名称 (Model)</label>
-                  <input
-                    type="text"
-                    className="input"
-                    value={draft.stt.model}
-                    onChange={(e) =>
-                      setDraft({
-                        ...draft,
-                        stt: { ...draft.stt, model: e.target.value },
-                      })
-                    }
-                    placeholder="whisper-1"
-                  />
+                  {sttModelOptions.length > 0 && (
+                    <select
+                      className="input"
+                      value={showCustomSttInput ? '__custom__' : draft.stt.model}
+                      onChange={(e) => {
+                        const value = e.target.value;
+                        if (value === '__custom__') {
+                          setCustomSttModel(true);
+                          setDraft({
+                            ...draft,
+                            stt: { ...draft.stt, model: '' },
+                          });
+                        } else {
+                          setCustomSttModel(false);
+                          setDraft({
+                            ...draft,
+                            stt: { ...draft.stt, model: value },
+                          });
+                        }
+                      }}
+                    >
+                      {sttModelOptions.map((option) => (
+                        <option key={option.id} value={option.id}>
+                          {option.id}
+                        </option>
+                      ))}
+                      <option value="__custom__">自定义模型（手动输入）…</option>
+                    </select>
+                  )}
+                  {showCustomSttInput && (
+                    <input
+                      type="text"
+                      className="input"
+                      value={draft.stt.model}
+                      onChange={(e) =>
+                        setDraft({
+                          ...draft,
+                          stt: { ...draft.stt, model: e.target.value },
+                        })
+                      }
+                      placeholder="输入模型 ID，例如 openai/whisper-large-v3"
+                    />
+                  )}
+                  {!showCustomSttInput && selectedSttModelMeta?.name && (
+                    <span className="field-hint">模型说明：{selectedSttModelMeta.name}</span>
+                  )}
                 </div>
               </div>
 
@@ -343,7 +391,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                 >
                   {LLM_PRESETS.map((preset) => (
                     <option key={preset.id} value={preset.id}>
-                      {preset.label} — {preset.description}
+                      {preset.label}
                     </option>
                   ))}
                 </select>
@@ -377,18 +425,52 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                 </div>
                 <div className="field-group">
                   <label className="field-label">模型名称 (Model)</label>
-                  <input
-                    type="text"
-                    className="input"
-                    value={draft.llm.model}
-                    onChange={(e) =>
-                      setDraft({
-                        ...draft,
-                        llm: { ...draft.llm, model: e.target.value },
-                      })
-                    }
-                    placeholder="deepseek-flash"
-                  />
+                  {llmModelOptions.length > 0 && (
+                    <select
+                      className="input"
+                      value={showCustomLlmInput ? '__custom__' : draft.llm.model}
+                      onChange={(e) => {
+                        const value = e.target.value;
+                        if (value === '__custom__') {
+                          setCustomLlmModel(true);
+                          setDraft({
+                            ...draft,
+                            llm: { ...draft.llm, model: '' },
+                          });
+                        } else {
+                          setCustomLlmModel(false);
+                          setDraft({
+                            ...draft,
+                            llm: { ...draft.llm, model: value },
+                          });
+                        }
+                      }}
+                    >
+                      {llmModelOptions.map((option) => (
+                        <option key={option.id} value={option.id}>
+                          {option.id}
+                        </option>
+                      ))}
+                      <option value="__custom__">自定义模型（手动输入）…</option>
+                    </select>
+                  )}
+                  {showCustomLlmInput && (
+                    <input
+                      type="text"
+                      className="input"
+                      value={draft.llm.model}
+                      onChange={(e) =>
+                        setDraft({
+                          ...draft,
+                          llm: { ...draft.llm, model: e.target.value },
+                        })
+                      }
+                      placeholder="输入模型 ID，例如 deepseek-flash"
+                    />
+                  )}
+                  {!showCustomLlmInput && selectedLlmModelMeta?.name && (
+                    <span className="field-hint">模型说明：{selectedLlmModelMeta.name}</span>
+                  )}
                 </div>
               </div>
 
