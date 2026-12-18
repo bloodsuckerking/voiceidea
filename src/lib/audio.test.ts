@@ -130,4 +130,10 @@ describe('PcmChunkCollector', () => {
     expect(remaining[0].durationSec).toBeCloseTo(1, 3);
     expect(collector.getCapturedDurationSec()).toBeCloseTo(1, 3);
   });
+
+  it('tracks peak amplitude to detect silent microphone input', () => {
+    const collector = new PcmChunkCollector({ inputSampleRate: 48000, chunkSeconds: 90 });
+    collector.push(new Float32Array([0.1, -0.45, 0.2]));
+    expect(collector.getPeakAbs()).toBeCloseTo(0.45, 5);
+  });
 });

@@ -2,6 +2,11 @@ export const TARGET_SAMPLE_RATE = 16000;
 export const DEFAULT_CHUNK_SECONDS = 90;
 const MIN_FINAL_CHUNK_SECONDS = 0.3;
 const MIN_RECORDING_SECONDS = 0.2;
+const WORKLET_BUFFER_SIZE = 2048;
+const SCRIPT_PROCESSOR_BUFFER_SIZE = 2048;
+const WORKLET_WATCHDOG_MS = 1500;
+// 低于此峰值视为完全静音（麦克风被静音/占用/未采集到声音）
+const SILENCE_PEAK_THRESHOLD = 0.0002;
 
 export interface AudioChunk {
   blob: Blob;
@@ -139,6 +144,7 @@ export class PcmChunkCollector {
   private blocks: Float32Array[] = [];
   private bufferedInputSamples = 0;
   private totalCapturedInputSamples = 0;
+  private peakAbs = 0;
   private chunkIndex = 0;
   private emittedChunkCount = 0;
 
@@ -156,6 +162,10 @@ export class PcmChunkCollector {
     if (samples.length === 0) return;
     // Copy because Web Audio input buffers may be reused across callbacks.
     const copy = new Float32Array(samples);
+    for (let i = 0; i < copy.length; i += 1) {
+      const abs = Math.abs(copy[i]);
+      if (abs > this.peakAbs) this.peakAbs = abs;
+    }
     this.blocks.push(copy);
     this.bufferedInputSamples += copy.length;
     this.totalCapturedInputSamples += copy.length;
@@ -192,6 +202,10 @@ export class PcmChunkCollector {
     return this.emittedChunkCount;
   }
 
+  getPeakAbs(): number {
+    return this.peakAbs;
+  }
+
   private clearBuffer(): void {
     this.blocks = [];
     this.bufferedInputSamples = 0;
@@ -220,8 +234,18 @@ const PCM_WORKLET_CODE = `
 class VoiceIdeaPcmProcessor extends AudioWorkletProcessor {
   constructor() {
     super();
-    this._buffer = new Float32Array(4096);
+    this._buffer = new Float32Array(${WORKLET_BUFFER_SIZE});
     this._offset = 0;
+    this.port.onmessage = (event) => {
+      if (event.data === 'flush') {
+        if (this._offset > 0) {
+          const tail = this._buffer.slice(0, this._offset);
+          this.port.postMessage(tail, [tail.buffer]);
+          this._offset = 0;
+        }
+        this.port.postMessage('flushed');
+      }
+    };
   }
   process(inputs) {
     const input = inputs[0];
@@ -268,9 +292,11 @@ export async function startAudioRecording(
   // Create and resume AudioContext synchronously inside the click gesture when possible.
   let audioContext: AudioContext;
   try {
-    audioContext = new AudioCtxCtor({ sampleRate: TARGET_SAMPLE_RATE });
-  } catch {
+    // 使用设备原生采样率（不再强制 16kHz）：部分安卓 WebView 在非原生采样率下会出现
+    // 麦克风采集静音/异常；后续由 PcmChunkCollector 统一重采样为 16kHz WAV。
     audioContext = new AudioCtxCtor();
+  } catch (err) {
+    throw new Error(`无法创建音频上下文：${err instanceof Error ? err.message : String(err)}`);
   }
   const earlyResume = audioContext.resume().catch(() => undefined);
 
@@ -314,6 +340,10 @@ export async function startAudioRecording(
   let workletNode: AudioWorkletNode | null = null;
   let processorNode: ScriptProcessorNode | null = null;
   let workletUrl: string | null = null;
+  let usingWorklet = false;
+  let watchdogTimer: ReturnType<typeof setTimeout> | null = null;
+  let stopping = false;
+  let workletFlushResolve: (() => void) | null = null;
   const analyser = audioContext.createAnalyser();
 
   let rafId: number | null = null;
@@ -325,6 +355,10 @@ export async function startAudioRecording(
   };
 
   const cleanupGraph = () => {
+    if (watchdogTimer !== null) {
+      clearTimeout(watchdogTimer);
+      watchdogTimer = null;
+    }
     if (rafId !== null && typeof cancelAnimationFrame === 'function') {
       cancelAnimationFrame(rafId);
       rafId = null;
@@ -367,21 +401,58 @@ export async function startAudioRecording(
     if (options.onLevel) options.onLevel(0);
   };
 
+  const attachScriptProcessor = () => {
+    if (processorNode || stopped || cancelled) return;
+    processorNode = audioContext.createScriptProcessor(SCRIPT_PROCESSOR_BUFFER_SIZE, 1, 1);
+    processorNode.onaudioprocess = (event) => {
+      if (stopped || cancelled) return;
+      collector.push(event.inputBuffer.getChannelData(0));
+    };
+    source.connect(processorNode);
+    processorNode.connect(muteGain);
+  };
+
   // Prefer AudioWorklet (runs on audio thread, resilient to UI throttling), fallback to ScriptProcessor.
-  let usingWorklet = false;
   if (audioContext.audioWorklet && typeof AudioWorkletNode !== 'undefined') {
     try {
       const blob = new Blob([PCM_WORKLET_CODE], { type: 'application/javascript' });
       workletUrl = URL.createObjectURL(blob);
       await audioContext.audioWorklet.addModule(workletUrl);
       workletNode = new AudioWorkletNode(audioContext, 'voiceidea-pcm-processor');
-      workletNode.port.onmessage = (event: MessageEvent<Float32Array>) => {
+      workletNode.port.onmessage = (event: MessageEvent) => {
+        if (event.data === 'flushed') {
+          workletFlushResolve?.();
+          workletFlushResolve = null;
+          return;
+        }
         if (stopped || cancelled) return;
-        collector.push(event.data);
+        if (event.data instanceof Float32Array) {
+          collector.push(event.data);
+        }
       };
       source.connect(workletNode);
       workletNode.connect(muteGain);
       usingWorklet = true;
+
+      // 兜底：个别安卓 WebView 的 AudioWorklet 可能不产出数据，超时后自动切换 ScriptProcessor
+      watchdogTimer = setTimeout(() => {
+        watchdogTimer = null;
+        if (stopped || cancelled || !usingWorklet) return;
+        if (collector.getCapturedDurationSec() < 0.05) {
+          usingWorklet = false;
+          try {
+            if (workletNode) {
+              workletNode.port.onmessage = null;
+              workletNode.disconnect();
+            }
+          } catch {
+            // ignore
+          }
+          workletNode = null;
+          attachScriptProcessor();
+          void audioContext.resume().catch(() => undefined);
+        }
+      }, WORKLET_WATCHDOG_MS);
     } catch {
       if (workletUrl) {
         URL.revokeObjectURL(workletUrl);
@@ -393,14 +464,7 @@ export async function startAudioRecording(
   }
 
   if (!usingWorklet) {
-    processorNode = audioContext.createScriptProcessor(4096, 1, 1);
-    processorNode.onaudioprocess = (event) => {
-      if (stopped || cancelled) return;
-      const input = event.inputBuffer.getChannelData(0);
-      collector.push(input);
-    };
-    source.connect(processorNode);
-    processorNode.connect(muteGain);
+    attachScriptProcessor();
   }
 
   if (options.onLevel) {
@@ -439,36 +503,86 @@ export async function startAudioRecording(
     // Some environments auto-run without explicit resume.
   }
 
+  const flushWorkletTail = (): Promise<void> => {
+    const node = workletNode;
+    if (!node || !usingWorklet) return Promise.resolve();
+    return new Promise((resolve) => {
+      let timer: ReturnType<typeof setTimeout> | null = null;
+      let finished = false;
+      const finish = () => {
+        if (finished) return;
+        finished = true;
+        if (timer !== null) clearTimeout(timer);
+        if (workletFlushResolve === finish) workletFlushResolve = null;
+        resolve();
+      };
+      workletFlushResolve = finish;
+      timer = setTimeout(finish, 300);
+      try {
+        node.port.postMessage('flush');
+      } catch {
+        finish();
+      }
+    });
+  };
+
   const stop = (): Promise<StopRecordingResult> =>
     new Promise((resolve, reject) => {
       if (stopped) {
         reject(new Error('录音已结束。'));
         return;
       }
-      stopped = true;
-      cleanupGraph();
-      stopTracks();
-      if (cancelled) {
-        reject(new Error('录音已取消。'));
+      if (stopping) {
+        reject(new Error('录音正在结束。'));
         return;
       }
+      stopping = true;
 
-      const finalChunks = collector.flushRemaining(MIN_FINAL_CHUNK_SECONDS);
-      const capturedDuration = collector.getCapturedDurationSec();
-      const emittedCount = collector.getEmittedChunkCount();
-      if (
-        capturedDuration < MIN_RECORDING_SECONDS ||
-        (emittedCount === 0 && finalChunks.length === 0)
-      ) {
-        reject(new Error('录音时间太短或未采集到有效音频，请靠近麦克风再试一次。'));
-        return;
-      }
+      void (async () => {
+        if (cancelled) {
+          stopped = true;
+          cleanupGraph();
+          stopTracks();
+          reject(new Error('录音已取消。'));
+          return;
+        }
 
-      resolve({
-        chunks: finalChunks,
-        totalDurationSec: Math.max(1, Math.round(capturedDuration)),
-        emittedChunkCount: emittedCount,
-      });
+        // 先把 AudioWorklet 内部缓冲区的尾部采样 flush 回来，避免丢失最后几个字
+        await flushWorkletTail();
+
+        stopped = true;
+        cleanupGraph();
+        stopTracks();
+        if (cancelled) {
+          reject(new Error('录音已取消。'));
+          return;
+        }
+
+        const finalChunks = collector.flushRemaining(MIN_FINAL_CHUNK_SECONDS);
+        const capturedDuration = collector.getCapturedDurationSec();
+        const emittedCount = collector.getEmittedChunkCount();
+        if (
+          capturedDuration < MIN_RECORDING_SECONDS ||
+          (emittedCount === 0 && finalChunks.length === 0)
+        ) {
+          reject(new Error('录音时间太短或未采集到有效音频，请靠近麦克风再试一次。'));
+          return;
+        }
+        if (collector.getPeakAbs() < SILENCE_PEAK_THRESHOLD) {
+          reject(
+            new Error(
+              '没有采集到麦克风声音（音频几乎为静音）。请检查麦克风是否被静音/占用，或靠近麦克风再试一次。',
+            ),
+          );
+          return;
+        }
+
+        resolve({
+          chunks: finalChunks,
+          totalDurationSec: Math.max(1, Math.round(capturedDuration)),
+          emittedChunkCount: emittedCount,
+        });
+      })();
     });
 
   const cancel = () => {
