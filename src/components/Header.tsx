@@ -40,7 +40,7 @@ export const Header: React.FC<HeaderProps> = ({
           <div className="brand-title">
             VoiceIdea <span className="brand-badge">开源</span>
           </div>
-          <div className="brand-subtitle">语音记录灵感 · Whisper 转写 · DeepSeek 整理 · 飞书归档</div>
+          <div className="brand-subtitle">语音记录灵感 · AI 转写 · AI 整理 · 飞书归档</div>
         </div>
       </div>
 
@@ -48,11 +48,11 @@ export const Header: React.FC<HeaderProps> = ({
         <div className="status-pills" aria-label="服务配置状态">
           <span className={`status-pill ${settings.demoMode ? 'demo' : sttReady ? 'ok' : 'warn'}`}>
             <i className="dot" />
-            Whisper
+            语音转写
           </span>
           <span className={`status-pill ${settings.demoMode ? 'demo' : llmReady ? 'ok' : 'warn'}`}>
             <i className="dot" />
-            DeepSeek
+            AI 整理
           </span>
           <span className={`status-pill ${settings.demoMode ? 'demo' : feishuReady ? 'ok' : 'warn'}`}>
             <i className="dot" />

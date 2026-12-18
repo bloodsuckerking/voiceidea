@@ -10,18 +10,18 @@ export interface TranscribeOptions {
 }
 
 export const DEMO_TRANSCRIPT =
-  '呃，我想做一个跨平台的语音灵感记录工具，平时脑子里经常冒出各种 idea，但是打开电脑打字太慢了。如果可以直接点一下说话，用 Whisper 自动转文字，再让 DeepSeek 帮我整理成有标题、要点和下一步行动的结构化笔记，然后自动存进我的飞书云盘私有文件夹里，以后随时搜索和回顾就方便多了。';
+  '呃，我想做一个跨平台的语音灵感记录工具，平时脑子里经常冒出各种 idea，但是打开电脑打字太慢了。如果可以直接点一下说话，用 AI 自动转文字，再让 AI 帮我整理成有标题、要点和下一步行动的结构化笔记，然后自动存进我的飞书云盘私有文件夹里，以后随时搜索和回顾就方便多了。';
 
 export function mapSttHttpError(status: number, message: string, code?: string | number): ApiError {
   if (status === 401 || status === 403) {
-    return new ApiError(`Whisper 鉴权失败：${message}`, {
+    return new ApiError(`语音转文字鉴权失败：${message}`, {
       status,
       code,
       hint: '请检查 API Key 是否填写正确，并确认该 Key 支持 /audio/transcriptions 接口',
     });
   }
   if (status === 413) {
-    return new ApiError('音频文件过大，超出了 Whisper 接口限制。', {
+    return new ApiError('音频文件过大，超出了语音转文字接口限制。', {
       status,
       code,
       hint: '请尝试缩短单次录音时长后重试',
@@ -59,10 +59,10 @@ export async function transcribeAudio(
   const model = settings.model.trim() || 'whisper-1';
 
   if (!baseUrl) {
-    throw new ApiError('请先在设置中填写语音转文字 (Whisper) 的 Base URL。');
+    throw new ApiError('请先在设置中填写语音转文字 (STT) 的 Base URL。');
   }
   if (!apiKey && !isLocalEndpoint(baseUrl)) {
-    throw new ApiError('请先在设置中填写语音转文字 (Whisper) 的 API Key。', {
+    throw new ApiError('请先在设置中填写语音转文字 (STT) 的 API Key。', {
       hint: '也可以开启顶部的「演示模式」先体验完整流程',
     });
   }

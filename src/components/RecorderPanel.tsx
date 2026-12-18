@@ -54,7 +54,7 @@ export const RecorderPanel: React.FC<RecorderPanelProps> = ({
     },
     {
       key: 'stt',
-      label: '2. Whisper 分段转写',
+      label: '2. 语音分段转写',
       state:
         pipelineStep === 'transcribing' || (recording && hasTranscript)
           ? 'active'
@@ -64,7 +64,7 @@ export const RecorderPanel: React.FC<RecorderPanelProps> = ({
     },
     {
       key: 'llm',
-      label: '3. DeepSeek 整理',
+      label: '3. AI 整理',
       state:
         pipelineStep === 'organizing'
           ? 'active'
@@ -157,7 +157,7 @@ export const RecorderPanel: React.FC<RecorderPanelProps> = ({
             </div>
           ) : pipelineStep === 'organizing' ? (
             <div className="processing-text">
-              <Loader2 size={15} className="spin" /> DeepSeek 正在整理灵感...
+              <Loader2 size={15} className="spin" /> AI 正在整理灵感...
             </div>
           ) : pipelineStep === 'publishing' ? (
             <div className="processing-text">
@@ -223,11 +223,11 @@ export const RecorderPanel: React.FC<RecorderPanelProps> = ({
             >
               {pipelineStep === 'organizing' ? (
                 <>
-                  <Loader2 size={16} className="spin" /> DeepSeek 正在整理...
+                  <Loader2 size={16} className="spin" /> AI 正在整理...
                 </>
               ) : (
                 <>
-                  <Sparkles size={16} /> 用 DeepSeek 整理
+                  <Sparkles size={16} /> 用 AI 整理
                 </>
               )}
             </button>

@@ -144,20 +144,20 @@ export function buildDemoOrganizedIdea(rawTranscript: string): OrganizedIdea {
 基于原始口述内容，构想一款轻量、低打扰的语音灵感采集工具，解决“灵感来得快、打字跟不上”的痛点。
 
 ## 关键流程
-- **语音输入**：点击/按住麦克风分段录音，跨 Windows / Android / macOS 使用
-- **语音转文字**：调用 Whisper 兼容接口完成中文/英文高准确率转写
-- **AI 整理**：由 DeepSeek 去除口语冗余、修正错别字，并提炼标题、摘要与要点
+- **语音输入**：点击/按住麦克风分段录音，跨 Windows / macOS / Android / Web 使用
+- **语音转文字**：调用 OpenAI 兼容语音转文字接口（Whisper / GPT Transcribe / SenseVoice 等）完成中英文高准确率转写
+- **AI 整理**：由 DeepSeek / OpenAI / 硅基流动 / Ollama 等大模型去除口语冗余、修正错别字，并提炼标题、摘要与要点
 - **飞书归档**：自动在指定飞书云盘私有文件夹新建结构化文档，方便检索与分享
 
 ## 原始口述要点
 > ${clean}`,
-    nextActions: ['配置 Whisper 与 DeepSeek API Key', '填好飞书自建应用凭证与文件夹链接', '完成首次真实录音联调测试'],
+    nextActions: ['配置语音转文字（STT）与 AI 整理（LLM）的 API Key', '填好飞书自建应用凭证与文件夹链接', '完成首次真实录音联调测试'],
   };
 }
 
 export function mapLlmHttpError(status: number, message: string, code?: string | number): ApiError {
   if (status === 401 || status === 403) {
-    return new ApiError(`DeepSeek / LLM 鉴权失败：${message}`, {
+    return new ApiError(`AI 整理鉴权失败：${message}`, {
       status,
       code,
       hint: '请检查 AI 整理服务的 API Key 是否正确且账户有余额',
@@ -167,7 +167,7 @@ export function mapLlmHttpError(status: number, message: string, code?: string |
     return new ApiError('AI 整理服务账户余额不足。', {
       status,
       code,
-      hint: '请先到 DeepSeek 或其他模型服务商平台充值',
+      hint: '请先到对应的模型服务商平台充值',
     });
   }
   if (status === 429) {
@@ -181,7 +181,7 @@ export function mapLlmHttpError(status: number, message: string, code?: string |
     return new ApiError(`未找到 AI 整理接口：${message}`, {
       status,
       code,
-      hint: '请检查 Base URL（DeepSeek 默认 https://api.deepseek.com）与模型名称（如 deepseek-flash）',
+      hint: '请检查 Base URL（如 DeepSeek 默认 https://api.deepseek.com）与模型名称（如 deepseek-flash）',
     });
   }
   return new ApiError(`AI 整理失败：${message}`, { status, code });
@@ -223,10 +223,10 @@ export async function organizeTranscript(
   const model = settings.model.trim() || 'deepseek-flash';
 
   if (!baseUrl) {
-    throw new ApiError('请先在设置中填写 AI 整理 (DeepSeek) 的 Base URL。');
+    throw new ApiError('请先在设置中填写 AI 整理 (LLM) 的 Base URL。');
   }
   if (!apiKey && !isLocalEndpoint(baseUrl)) {
-    throw new ApiError('请先在设置中填写 AI 整理 (DeepSeek) 的 API Key。', {
+    throw new ApiError('请先在设置中填写 AI 整理 (LLM) 的 API Key。', {
       hint: '也可以开启顶部的「演示模式」先体验完整流程',
     });
   }

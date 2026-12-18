@@ -1,6 +1,6 @@
 # VoiceIdea · 语音灵感记录器
 
-> 说一句灵感 → Whisper 转文字 → DeepSeek 整理成结构化笔记 → 自动在飞书云盘私有文件夹新建文档。
+> 说一句灵感 → AI 语音转文字（多服务商可选）→ AI 整理成结构化笔记（多模型可选）→ 自动在飞书云盘私有文件夹新建文档。
 
 一个开源、隐私优先、可自备 API Key（BYOK）的跨平台应用，支持 **Windows / macOS 桌面端（Electron）、Web PWA、Android（Capacitor）**。
 
@@ -19,8 +19,8 @@
 
 ```mermaid
 flowchart LR
-    A["🎙️ 语音录音"] --> B["Whisper 语音转文字"]
-    B --> C["DeepSeek 整理成结构化笔记"]
+    A["🎙️ 语音录音"] --> B["AI 语音转文字（Whisper / GPT Transcribe / SenseVoice 等）"]
+    B --> C["AI 整理成结构化笔记（DeepSeek / OpenAI / 硅基流动 / Ollama 等）"]
     C --> D["人工预览 / 微调"]
     D --> E["飞书私有文件夹新建文档"]
 ```
@@ -28,10 +28,10 @@ flowchart LR
 ## 功能特性
 
 - **一键分段录音**：点击麦克风（桌面端支持空格键快捷开始/停止）即可说话，带实时音量波形与计时。
-- **长时间头脑风暴录音（支持 1 小时以上）**：使用 Web Audio 16kHz PCM 实时采集，每 90 秒零间隙自动切段编码 WAV 并后台串行调用 Whisper 转写；每段转写结果实时写回本地草稿（防崩溃丢失），停止后自动将完整文本交由 DeepSeek 按主题归纳整理。
+- **长时间头脑风暴录音（支持 1 小时以上）**：使用 Web Audio 16kHz PCM 实时采集，每 90 秒零间隙自动切段编码 WAV 并后台串行调用语音转文字服务；每段转写结果实时写回本地草稿（防崩溃丢失），停止后自动将完整文本交由 AI 整理服务按主题归纳整理。
 - **继续录音追加（续录）**：第一次整理完成后可点击「继续说话（追加补充）」，保留原有内容并将新语音转写自动追加到原文，随后重新整理为完整笔记（不新增重复记录）。
-- **多 Whisper 兼容预设**：支持 OpenRouter Whisper（`openai/whisper-large-v3`）、OpenAI Whisper、Groq（极速且性价比高）、硅基流动 SenseVoice、以及任意兼容 `/audio/transcriptions` 的自定义/本地 Whisper 服务。
-- **DeepSeek AI 整理**：自动去除口语冗余、纠正同音错别字、提取标题、一句话摘要、标签、结构化 Markdown 正文与下一步行动。同时兼容 OpenAI / 硅基流动 / Ollama / 自定义接口。
+- **多服务商语音转文字（STT）**：支持 OpenRouter（`openai/whisper-large-v3`、`openai/gpt-transcribe` 等 37 个官方转写模型）、OpenAI（Whisper / GPT Transcribe）、Groq（极速且性价比高）、硅基流动（SenseVoice / TeleASR / Qwen3-ASR 等），以及任意兼容 `/audio/transcriptions` 的自定义/本地服务。
+- **多模型 AI 整理（LLM）**：默认预设 DeepSeek，同时支持 OpenAI、硅基流动、Ollama 本地模型以及任意 OpenAI 兼容接口；自动去除口语冗余、纠正同音错别字、提取标题、一句话摘要、标签、结构化 Markdown 正文与下一步行动。
 - **可编辑预览**：支持在写入前自由编辑标题、摘要、标签、Markdown（带排版预览）和待办项；也支持直接打字/粘贴文字走同一套 AI 整理流程。
 - **飞书文档自动归档**：解析云盘文件夹链接，调用飞书开放平台接口每次在该文件夹下**新建一篇独立文档**，并将结构化 Markdown 转为原生飞书文档 Block（标题、正文、加粗/代码、列表、引用块、勾选框、分割线）。
 - **本地历史与容错**：所有灵感先保存在本机，支持搜索、导出 JSON 备份、同步失败重试，即使断网或 API 失败也不会丢失灵感。
@@ -72,7 +72,7 @@ pnpm preview     # 本地预览生产构建
 
 ---
 
-## 配置 Whisper、DeepSeek 与飞书
+## 配置语音转文字、AI 整理与飞书
 
 有两种配置方式（推荐使用 App 内设置）：
 
@@ -86,9 +86,9 @@ pnpm preview     # 本地预览生产构建
 > - **自建应用模式（推荐用于浏览器 / 安卓 / 通用发行）**：App ID + App Secret（`tenant_access_token`）+ 共享文件夹给应用。
 > - **User Access Token 模式**：临时个人调试，约 2 小时过期。
 
-### 1) 语音转文字（Whisper）
+### 1) 语音转文字（多服务商 STT）
 
-在「设置 → 语音转文字 (Whisper)」中选择服务商后，**模型名称会变为该服务商的官方模型下拉列表**，同时也支持选择「自定义模型（手动输入）」：
+在「设置 → 语音转文字 (STT)」中选择服务商后，**模型名称会变为该服务商的官方模型下拉列表**，同时也支持选择「自定义模型（手动输入）」：
 
 | 服务商 | Base URL | 可选模型示例 | 说明 |
 |---|---|---|---|
@@ -96,20 +96,18 @@ pnpm preview     # 本地预览生产构建
 | OpenAI | `https://api.openai.com/v1` | `whisper-1`、`gpt-4o-transcribe`、`gpt-4o-mini-transcribe`、`gpt-transcribe` | 官方语音转写模型 |
 | Groq（推荐性价比） | `https://api.groq.com/openai/v1` | `whisper-large-v3-turbo`、`whisper-large-v3`、`distil-whisper-large-v3-en` | 极快且便宜 |
 | 硅基流动 | `https://api.siliconflow.cn/v1` | `FunAudioLLM/SenseVoiceSmall`、`TeleAI/TeleASR-V3.2-Ultra`、`TeleAI/TeleASR-Diarize-V3.0`、`Qwen/Qwen3-ASR-1.7B` | 国内直连，中文极速 |
-| 自定义 / 本地 Whisper | `http://127.0.0.1:8000/v1` | `whisper-1`、`whisper-large-v3`、`Systran/faster-whisper-large-v3`、`large-v3` 等 | 本地服务免 API Key，也支持手动输入任意模型 ID |
+| 自定义 / 本地服务 | `http://127.0.0.1:8000/v1` | `whisper-1`、`whisper-large-v3`、`Systran/faster-whisper-large-v3`、`large-v3` 等 | 任意 OpenAI 兼容 STT 服务；本地服务免 API Key，也支持手动输入任意模型 ID |
 
 - 识别语言默认填 `zh`（中文）；若需要中英混合自动检测，可留空。
 - 填完后点击 **「测试连接」** 验证。
 
-### 2) AI 整理（DeepSeek）
+### 2) AI 整理（多模型 LLM）
 
-在「设置 → AI 整理 (DeepSeek)」中填写，模型同样支持官方下拉选择与自定义输入：
+在「设置 → AI 整理 (LLM)」中填写，模型同样支持官方下拉选择与自定义输入：
 
-- **Base URL**：`https://api.deepseek.com`
-- **DeepSeek 模型**：`deepseek-flash`（DeepSeek-V4.1-Flash，默认）或 `deepseek-v4-pro`（DeepSeek-V4-Pro）
-- **其他服务商模型**：OpenAI（`gpt-6.3-astra`、`gpt-5.4-mini`、`gpt-4o-mini` 等）、硅基流动（`deepseek-ai/DeepSeek-V4.1-Flash`、`zai-org/GLM-5.3`、`moonshotai/Kimi-K2.6`、`Qwen/Qwen3.6-35B-A3B` 等）、Ollama 本地模型（`qwen2.5:7b`、`qwen3:8b`、`deepseek-r1:8b` 等）
+- **DeepSeek（默认预设）**：Base URL `https://api.deepseek.com`，模型 `deepseek-flash`（DeepSeek-V4.1-Flash，默认）或 `deepseek-v4-pro`（DeepSeek-V4-Pro）；API Key 可在 [DeepSeek 开放平台](https://platform.deepseek.com/api_keys) 申请
+- **其他服务商预设**：OpenAI（`gpt-6.3-astra`、`gpt-5.4-mini`、`gpt-4o-mini` 等）、硅基流动（`deepseek-ai/DeepSeek-V4.1-Flash`、`zai-org/GLM-5.3`、`moonshotai/Kimi-K2.6`、`Qwen/Qwen3.6-35B-A3B` 等）、Ollama 本地模型（`qwen2.5:7b`、`qwen3:8b`、`deepseek-r1:8b` 等），也可选择「自定义」填写任意 OpenAI 兼容接口
 - **深度思考**：默认开启 `reasoning_effort: high` 与 `thinking: { type: "enabled" }`（若接口不支持会自动降级重试）
-- **API Key**：前往 [DeepSeek 开放平台](https://platform.deepseek.com/api_keys) 申请后填入
 
 填完后点击 **「测试连接」**。
 
@@ -294,8 +292,8 @@ voiceidea/
 │   │   ├── markdownBlocks.ts # Markdown → 飞书 Docx Block 转换器
 │   │   └── storage.ts        # 本地设置与灵感记录持久化
 │   ├── services/
-│   │   ├── stt.ts            # Whisper / OpenAI 兼容语音转文字
-│   │   ├── llm.ts            # DeepSeek / OpenAI 兼容 AI 整理（含思考模式）
+│   │   ├── stt.ts            # 多服务商语音转文字（OpenAI 兼容 /audio/transcriptions）
+│   │   ├── llm.ts            # 多模型 AI 整理（OpenAI 兼容 /chat/completions，含思考模式）
 │   │   ├── feishu.ts         # 飞书开放平台鉴权、建文档、写块与跨域代理
 │   │   └── errors.ts         # 统一错误类型与友好错误提示
 │   ├── styles/global.css     # 响应式深/浅色主题样式

@@ -180,14 +180,14 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
             className={`settings-tab ${activeTab === 'stt' ? 'active' : ''}`}
             onClick={() => setActiveTab('stt')}
           >
-            语音转文字 (Whisper)
+            语音转文字 (STT)
           </button>
           <button
             type="button"
             className={`settings-tab ${activeTab === 'llm' ? 'active' : ''}`}
             onClick={() => setActiveTab('llm')}
           >
-            AI 整理 (DeepSeek)
+            AI 整理 (LLM)
           </button>
           <button
             type="button"
@@ -351,7 +351,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                     className="input"
                     value={draft.sttPrompt}
                     onChange={(e) => setDraft({ ...draft, sttPrompt: e.target.value })}
-                    placeholder="帮助 Whisper 添加标点与保留术语"
+                    placeholder="帮助语音转写添加标点与保留术语"
                   />
                 </div>
               </div>
@@ -515,7 +515,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                   />
                   <span>
                     <strong>开启深度思考</strong>：向请求附加 reasoning_effort=&quot;high&quot; 与
-                    thinking.enabled（DeepSeek 新模型推荐；若接口不支持会自动降级重试）
+                    thinking.enabled（DeepSeek 等新版推理模型推荐；若接口不支持会自动降级重试）
                   </span>
                 </label>
               </div>

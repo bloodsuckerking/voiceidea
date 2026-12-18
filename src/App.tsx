@@ -901,7 +901,7 @@ export const App: React.FC = () => {
                       ? `每 90 秒自动分段转写并实时保存；已分段转写 ${transcribedChunksCount} 段，字数：${rawTranscript.length}`
                       : pipelineStep === 'transcribing'
                         ? `正在转写剩余语音片段... 字数：${rawTranscript.length}`
-                        : `支持直接修改或粘贴文字，再点击「用 DeepSeek 整理」。字数：${rawTranscript.length}`}
+                        : `支持直接修改或粘贴文字，再点击「用 AI 整理」。字数：${rawTranscript.length}`}
                   </p>
                 </div>
               </div>

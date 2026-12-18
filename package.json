@@ -2,7 +2,7 @@
   "name": "voiceidea",
   "version": "0.2.0",
   "private": false,
-  "description": "VoiceIdea - 开源跨平台语音灵感记录器：Whisper 语音转文字 + DeepSeek AI 整理 + 自动写入飞书文档",
+  "description": "VoiceIdea - 开源跨平台语音灵感记录器：多服务商 AI 语音转文字 + 多模型 AI 整理 + 自动写入飞书文档",
   "license": "MIT",
   "author": "VoiceIdea Contributors",
   "repository": {

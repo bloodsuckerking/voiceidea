@@ -1,7 +1,7 @@
 {
   "name": "VoiceIdea · 语音灵感记录",
   "short_name": "VoiceIdea",
-  "description": "语音记录灵感，Whisper 转文字，DeepSeek 整理，自动写入飞书文档",
+  "description": "语音记录灵感，多服务商 AI 语音转文字，多模型 AI 整理，自动写入飞书文档",
   "start_url": "./",
   "display": "standalone",
   "background_color": "#0b1220",
