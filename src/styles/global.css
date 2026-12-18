@@ -1256,6 +1256,7 @@ a:hover {
   gap: 12px;
   padding: 18px 20px 12px;
   border-bottom: 1px solid var(--border);
+  flex-shrink: 0;
 }
 .modal-title {
   margin: 0;
@@ -1273,6 +1274,11 @@ a:hover {
   padding: 10px 16px 0;
   border-bottom: 1px solid var(--border);
   overflow-x: auto;
+  flex-shrink: 0;
+  scrollbar-width: none;
+}
+.settings-tabs::-webkit-scrollbar {
+  display: none;
 }
 .settings-tab {
   background: none;
@@ -1285,6 +1291,7 @@ a:hover {
   cursor: pointer;
   white-space: nowrap;
   font-family: inherit;
+  flex: 0 0 auto;
 }
 .settings-tab.active {
   color: var(--text);
@@ -1302,6 +1309,7 @@ a:hover {
   display: flex;
   justify-content: flex-end;
   gap: 10px;
+  flex-shrink: 0;
 }
 
 .input-with-action {
@@ -1541,5 +1549,43 @@ a:hover {
   }
   .preview-secondary-actions {
     justify-content: center;
+  }
+
+  /* 手机端设置弹窗：避免 Tab 横向溢出或被压扁，四个 Tab 以 2×2 等宽网格完整显示 */
+  .modal-backdrop {
+    padding: 10px;
+  }
+  .modal-panel {
+    max-height: calc(100vh - 20px);
+    max-height: calc(100dvh - 20px);
+    border-radius: 16px;
+  }
+  .modal-header {
+    padding: 14px 16px 10px;
+  }
+  .modal-body {
+    padding: 14px 16px;
+  }
+  .modal-footer {
+    padding: 10px 16px;
+  }
+  .settings-tabs {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 6px;
+    padding: 10px 12px;
+    overflow-x: visible;
+  }
+  .settings-tab {
+    width: 100%;
+    padding: 8px 6px;
+    font-size: 0.8rem;
+    text-align: center;
+    border-radius: 10px;
+    line-height: 1.35;
+  }
+  .settings-tab.active {
+    background: var(--accent-soft);
+    border-bottom-color: var(--accent-2);
   }
 }
