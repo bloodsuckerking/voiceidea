@@ -112,3 +112,5 @@ jobs:
             gh release create "$TAG_NAME" --title "VoiceIdea $TAG_NAME" --generate-notes
           fi
           gh release upload "$TAG_NAME" release/*.dmg release/*.zip --clobber
+          (cd release && shasum -a 256 VoiceIdea-*.dmg VoiceIdea-*.zip > SHA256SUMS-macOS.txt)
+          gh release upload "$TAG_NAME" release/SHA256SUMS-macOS.txt --clobber
